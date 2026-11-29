@@ -30,7 +30,7 @@ def cited_keys(source: str) -> set[str]:
         found.update(key.strip() for key in group.split(",") if key.strip())
     # IEEEtran bibliography controls are cited for BibTeX processing but are
     # intentionally silent in the rendered reference list.
-    for group in re.findall(r"\bstctlcite\*?\{([^}]*)\}", source):
+    for group in re.findall(r"\\bstctlcite\*?\{([^}]*)\}", source):
         found.update(key.strip() for key in group.split(",") if key.strip())
     return found
 
