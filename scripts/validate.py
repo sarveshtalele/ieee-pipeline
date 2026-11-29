@@ -28,6 +28,10 @@ def cited_keys(source: str) -> set[str]:
     pattern = re.compile(r"\\cite[a-zA-Z]*\*?(?:\[[^\]]*\])*\{([^}]*)\}")
     for group in pattern.findall(source):
         found.update(key.strip() for key in group.split(",") if key.strip())
+    # IEEEtran bibliography controls are cited for BibTeX processing but are
+    # intentionally silent in the rendered reference list.
+    for group in re.findall(r"\bstctlcite\*?\{([^}]*)\}", source):
+        found.update(key.strip() for key in group.split(",") if key.strip())
     return found
 
 
@@ -48,6 +52,8 @@ review_bib = REVIEW_BIB.read_text(encoding="utf-8")
 check(r"\documentclass[10pt,conference]{IEEEtran}" in tex,
       "explicit IEEEtran 10 pt conference format")
 check(r"\bibliographystyle{IEEEtran}" in tex, "IEEEtran bibliography style")
+check(r"\bstctlcite{IEEEexample:BSTcontrol}" in tex,
+      "IEEEtran repeated-author dash shorthand is explicitly disabled")
 check(r"\usepackage{cite}" in tex, "IEEE numeric citation compression")
 check(r"\usepackage{hyperref}" in tex, "hyperlinks enabled")
 check(r"\usepackage{orcidlink}" in tex, "ORCID symbol package")
@@ -103,9 +109,21 @@ check(set(main_keys) == set(review_keys),
       "identified and blind bibliographies have identical citation-key sets")
 
 for key, entry in main_entries:
+    if key == "IEEEexample:BSTcontrol":
+        check("@IEEEtranBSTCTL" in entry
+              and re.search(r'CTLdash_repeated_names\s*=\s*"no"', entry) is not None,
+              "identified bibliography disables repeated-author dashes")
+        continue
     for field in ("author", "title", "year"):
         check(re.search(rf"(?m)^\s*{field}\s*=", entry) is not None,
               f"reference {key} has required {field} metadata")
+
+review_control = next(
+    (entry for key, entry in review_entries if key == "IEEEexample:BSTcontrol"), ""
+)
+check("@IEEEtranBSTCTL" in review_control
+      and re.search(r'CTLdash_repeated_names\s*=\s*"no"', review_control) is not None,
+      "blind-review bibliography disables repeated-author dashes")
 
 # Check that author-identifying self-references and links cannot leak through
 # the blind bibliography. The identified bibliography retains full records.
